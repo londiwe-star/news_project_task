@@ -305,7 +305,6 @@ def publisher_detail_view(request, pk):
 
 
 @login_required
-@permission_required('news.add_publisher', raise_exception=True)
 def publisher_create_view(request):
     """Create a new publisher (editors only)."""
     if request.user.role != 'editor':
