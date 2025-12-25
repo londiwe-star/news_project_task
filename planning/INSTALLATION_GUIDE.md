@@ -80,9 +80,9 @@ mysql -u root -p
 
 **Run SQL Commands:**
 ```sql
-CREATE DATABASE news_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE NewsAppDb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'news_user'@'localhost' IDENTIFIED BY 'strong_password_here';
-GRANT ALL PRIVILEGES ON news_db.* TO 'news_user'@'localhost';
+GRANT ALL PRIVILEGES ON NewsAppDb.* TO 'news_user'@'localhost';
 FLUSH PRIVILEGES;
 EXIT;
 ```
@@ -100,7 +100,7 @@ SECRET_KEY=generate-a-random-string-here
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
 
-DB_NAME=news_db
+DB_NAME=NewsAppDb
 DB_USER=news_user
 DB_PASSWORD=strong_password_here
 DB_HOST=localhost

@@ -268,7 +268,7 @@ jobs:
           --health-retries=3
         env:
           MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: news_db
+          MYSQL_DATABASE: NewsAppDb
     
     steps:
     - uses: actions/checkout@v2

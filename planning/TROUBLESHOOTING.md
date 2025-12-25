@@ -23,7 +23,7 @@ sudo systemctl status mariadb
 sudo systemctl start mariadb
 
 # Test connection
-mysql -u news_user -p -h localhost news_db
+mysql -u news_user -p -h localhost NewsAppDb
 
 # Verify credentials in .env file
 cat .env | grep DB_
@@ -32,7 +32,7 @@ cat .env | grep DB_
 **Reset User Permissions:**
 ```bash
 sudo mysql -u root -p
-GRANT ALL PRIVILEGES ON news_db.* TO 'news_user'@'localhost';
+GRANT ALL PRIVILEGES ON NewsAppDb.* TO 'news_user'@'localhost';
 FLUSH PRIVILEGES;
 EXIT;
 ```
