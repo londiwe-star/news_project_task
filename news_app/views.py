@@ -17,11 +17,38 @@ import logging
 
 
 def home(request):
-    return HttpResponse("""
-        <h1>Welcome to the News Application</h1>
-        <p>You're seeing this because you haven't set up any URLs yet.</p>
-        <p>Admin interface: <a href="/admin/">/admin/</a></p>
-    """)
+    # Get the latest articles to display on the home page
+    latest_articles = Article.objects.filter(is_approved=True).order_by('-created_at')[:5]
+    return render(request, 'base.html', {
+        'latest_articles': latest_articles,
+        'user': request.user
+    })
+
+@login_required
+def dashboard(request):
+    user = request.user
+    # Basic stats
+    total_articles = Article.objects.count()
+    approved_articles = Article.objects.filter(is_approved=True).count()
+    pending_articles = Article.objects.filter(is_approved=False).count()
+
+    # User-specific data
+    my_articles = Article.objects.filter(author=user).order_by('-created_at')[:10]
+    subs_publishers = getattr(user, 'publisher_subscriptions', None)
+    subs_journalists = getattr(user, 'journalist_subscriptions', None)
+    publishers_count = subs_publishers.count() if subs_publishers is not None else 0
+    journalists_count = subs_journalists.count() if subs_journalists is not None else 0
+
+    context = {
+        'user': user,
+        'total_articles': total_articles,
+        'approved_articles': approved_articles,
+        'pending_articles': pending_articles,
+        'my_articles': my_articles,
+        'publishers_count': publishers_count,
+        'journalists_count': journalists_count,
+    }
+    return render(request, 'dashboard.html', context)
 
 from .models import CustomUser, Publisher, Article, Newsletter
 from .serializers import (
@@ -29,10 +56,94 @@ from .serializers import (
     NewsletterDetailSerializer, NewsletterListSerializer,
     PublisherSerializer, CustomUserSerializer
 )
+from .forms import CustomUserCreationForm
+from .forms import ArticleForm
 
 logger = logging.getLogger(__name__)
 
 
+# ==================== User Management (Editor only) ====================
+@login_required
+def list_users(request):
+    if getattr(request.user, 'role', '') != 'editor':
+        return HttpResponseForbidden("You do not have permission to view users.")
+    users = CustomUser.objects.all().order_by('-date_joined')
+    return render(request, 'users/index.html', {'users': users})
+
+
+@login_required
+def create_user(request):
+    if getattr(request.user, 'role', '') != 'editor':
+        return HttpResponseForbidden("You do not have permission to create users.")
+
+    if request.method == 'POST':
+        form = CustomUserCreationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            # Set password from UserCreationForm fields
+            user.set_password(form.cleaned_data['password1'])
+            user.save()
+            return redirect('users:list') if False else redirect('/users/')
+    else:
+        form = CustomUserCreationForm()
+
+    return render(request, 'users/create.html', {'form': form})
+
+
+# ==================== Journalist Article Management ====================
+@login_required
+def my_articles(request):
+    if getattr(request.user, 'role', '') != 'journalist':
+        return HttpResponseForbidden("Only journalists can access their articles.")
+    qs = Article.objects.filter(author=request.user).order_by('-created_at')
+    return render(request, 'articles/list.html', {'articles': qs})
+
+
+@login_required
+def article_create(request):
+    if getattr(request.user, 'role', '') != 'journalist':
+        return HttpResponseForbidden("Only journalists can create articles.")
+    if request.method == 'POST':
+        form = ArticleForm(request.POST, request.FILES)
+        if form.is_valid():
+            article = form.save(commit=False)
+            article.author = request.user
+            article.is_approved = False
+            article.save()
+            return redirect('/articles/')
+    else:
+        form = ArticleForm()
+    return render(request, 'articles/form.html', {'form': form, 'mode': 'create'})
+
+
+@login_required
+def article_edit(request, article_id):
+    if getattr(request.user, 'role', '') != 'journalist':
+        return HttpResponseForbidden("Only journalists can edit articles.")
+    article = get_object_or_404(Article, pk=article_id)
+    if article.author_id != request.user.id:
+        return HttpResponseForbidden("You can only edit your own articles.")
+    if request.method == 'POST':
+        form = ArticleForm(request.POST, request.FILES, instance=article)
+        if form.is_valid():
+            form.save()
+            return redirect('/articles/')
+    else:
+        form = ArticleForm(instance=article)
+    return render(request, 'articles/form.html', {'form': form, 'mode': 'edit', 'article': article})
+
+
+@login_required
+def article_delete(request, article_id):
+    if getattr(request.user, 'role', '') != 'journalist':
+        return HttpResponseForbidden("Only journalists can delete articles.")
+    article = get_object_or_404(Article, pk=article_id)
+    if article.author_id != request.user.id:
+        return HttpResponseForbidden("You can only delete your own articles.")
+    if request.method == 'POST':
+        article.delete()
+        return redirect('/articles/')
+    return render(request, 'articles/confirm_delete.html', {'article': article})
 # ==================== Permission Classes ====================
 
 class IsReader(permissions.BasePermission):

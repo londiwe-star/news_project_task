@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Users • NewsFlow</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--primary:#2563eb;--dark:#111827;--muted:#6b7280;--gray-100:#f3f4f6;--gray-200:#e5e7eb;--shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -2px rgba(0,0,0,.05)}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#f9fafb;color:var(--dark)}
+    .wrap{max-width:1100px;margin:0 auto;padding:24px}
+    .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+    .title{font-size:22px;font-weight:800}
+    .btn{display:inline-flex;align-items:center;background:var(--primary);color:#fff;text-decoration:none;border-radius:10px;padding:10px 14px;font-weight:600}
+    .card{background:#fff;border:1px solid var(--gray-200);border-radius:14px;box-shadow:var(--shadow)}
+    .bd{padding:16px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:12px 10px;border-bottom:1px solid var(--gray-200);text-align:left}
+    th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+    tr:last-child td{border-bottom:0}
+    .role{display:inline-block;padding:4px 10px;border-radius:9999px;background:var(--gray-100);font-size:12px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="title">Users</div>
+      <div>
+        <a href="/users/new/" class="btn">+ New User</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="bd">
+        <table>
+          <thead>
+            <tr>
+              <th>Username</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Joined</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+              <tr>
+                <td>{{ u.username }}</td>
+                <td>{{ u.get_full_name|default:'—' }}</td>
+                <td>{{ u.email|default:'—' }}</td>
+                <td><span class="role">{{ u.role|title }}</span></td>
+                <td>{{ u.date_joined|date:"M j, Y" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">No users yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

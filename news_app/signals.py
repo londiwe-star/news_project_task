@@ -1,32 +1,76 @@
 """
-Django signals for automated email and social media notifications.
+Django signals for automated role/group setup and notifications.
 """
 import logging
-from django.db.models.signals import post_save
+import requests
+from django.db.models.signals import post_save, pre_save, post_migrate
 from django.dispatch import receiver
 from django.core.mail import send_mass_mail
 from django.utils.html import strip_tags
 from django.template.loader import render_to_string
-import requests
-from .models import Article
+from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
+from .models import Article, Newsletter
 
 logger = logging.getLogger(__name__)
 
+@receiver(post_migrate)
+def ensure_role_groups(sender, **kwargs):
+    """Create role-based groups and assign model permissions per requirements."""
+    try:
+        # Content types
+        ct_article = ContentType.objects.get_for_model(Article)
+        ct_newsletter = ContentType.objects.get_for_model(Newsletter)
+
+        # Permissions by codename pattern
+        def perms_for(ct, actions):
+            codenames = [f"{action}_{ct.model}" for action in actions]
+            return list(Permission.objects.filter(content_type=ct, codename__in=codenames))
+
+        # Reader: view only
+        reader_group, _ = Group.objects.get_or_create(name='Reader')
+        reader_perms = perms_for(ct_article, ['view']) + perms_for(ct_newsletter, ['view'])
+        reader_group.permissions.set(reader_perms)
+
+        # Journalist: CRUD
+        journ_group, _ = Group.objects.get_or_create(name='Journalist')
+        journ_perms = perms_for(ct_article, ['add', 'view', 'change', 'delete']) + \
+                      perms_for(ct_newsletter, ['add', 'view', 'change', 'delete'])
+        journ_group.permissions.set(journ_perms)
+
+        # Editor: view, change, delete
+        editor_group, _ = Group.objects.get_or_create(name='Editor')
+        editor_perms = perms_for(ct_article, ['view', 'change', 'delete']) + \
+                       perms_for(ct_newsletter, ['view', 'change', 'delete'])
+        editor_group.permissions.set(editor_perms)
+
+        logger.info("Role groups and permissions ensured.")
+    except Exception as e:
+        logger.error(f"Error ensuring role groups/permissions: {e}")
+
+
+@receiver(pre_save, sender=Article)
+def stash_previous_approval(sender, instance, **kwargs):
+    """Store previous approval state on the instance for transition detection."""
+    if instance.pk:
+        try:
+            prev = Article.objects.only('is_approved').get(pk=instance.pk)
+            instance._was_approved = prev.is_approved
+        except Article.DoesNotExist:
+            instance._was_approved = False
+    else:
+        instance._was_approved = False
+
 
 @receiver(post_save, sender=Article)
-def send_article_notification(sender, instance, created, update_fields, **kwargs):
-    """
-    Signal handler to send email and post to X when article is approved.
-    """
-    # Only trigger on approval (is_approved changed from False to True)
-    if not created and update_fields and 'is_approved' in update_fields and instance.is_approved:
+def send_article_notification(sender, instance, created, **kwargs):
+    """Notify on approval transition (False -> True)."""
+    approved_now = bool(instance.is_approved)
+    approved_before = bool(getattr(instance, '_was_approved', False))
+    if not created and approved_now and not approved_before:
         try:
-            # Send email notifications
             send_email_notifications(instance)
-            
-            # Post to X (Twitter)
             post_to_twitter(instance)
-            
             logger.info(f"Article '{instance.title}' notifications sent successfully.")
         except Exception as e:
             logger.error(f"Error sending notifications for article '{instance.title}': {str(e)}")
@@ -84,7 +128,7 @@ def post_to_twitter(article):
     """
     from django.conf import settings
     
-    if not all([settings.TWITTER_BEARER_TOKEN]):
+    if not getattr(settings, 'TWITTER_BEARER_TOKEN', None):
         logger.warning("Twitter API credentials not configured. Skipping tweet.")
         return
     
@@ -114,7 +158,7 @@ def post_to_twitter(article):
             timeout=10
         )
         
-        if response.status_code == 201:
+        if response.status_code in (200, 201):
             logger.info(f"Tweet posted successfully for article '{article.title}'")
         else:
             logger.warning(f"Failed to post tweet. Status: {response.status_code}, Response: {response.text}")

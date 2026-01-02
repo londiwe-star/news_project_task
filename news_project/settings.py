@@ -16,6 +16,10 @@ SECRET_KEY = 'django-insecure-your-secret-key-change-in-production'
 DEBUG = True
 AUTH_USER_MODEL = 'news_app.CustomUser'
 
+# Authentication redirects
+LOGIN_REDIRECT_URL = '/'
+LOGOUT_REDIRECT_URL = '/'
+
 ALLOWED_HOSTS = ['*']
 
 # Application definition
@@ -28,7 +32,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'corsheaders',
-    'news_app',
+    'news_app.apps.NewsAppConfig',
 ]
 
 MIDDLEWARE = [

@@ -3,19 +3,33 @@
 {% block title %}Articles - News Application{% endblock %}
 
 {% block content %}
-<div class="user-info">
-    <p><strong>User:</strong> {{ user.get_full_name|default:user.username }}</p>
-    <p><strong>Role:</strong> <span class="badge badge-{{ user.role }}">{{ user.get_role_display }}</span></p>
+<div class="user-info" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;">
+    <div>
+        <p><strong>User:</strong> {{ user.get_full_name|default:user.username }}</p>
+        <p><strong>Role:</strong> <span class="badge badge-{{ user.role }}">{{ user.get_role_display }}</span></p>
+    </div>
+    {% if user.role == 'journalist' %}
+    <div>
+        <a href="{% url 'articles-create' %}" class="btn">+ New Article</a>
+    </div>
+    {% endif %}
+    
 </div>
 
 {% if articles %}
     <div class="articles">
         {% for article in articles %}
             <div class="article-card">
-                <h2>
-                    <a href="{% url 'article_detail' article.pk %}" style="color: inherit; text-decoration: none;">
+                <h2 style="display:flex;align-items:center;justify-content:space-between;gap:1rem;">
+                    <a href="#" style="color: inherit; text-decoration: none;">
                         {{ article.title }}
                     </a>
+                    {% if user.role == 'journalist' and article.author_id == user.id %}
+                    <span>
+                        <a href="{% url 'articles-edit' article.id %}" class="btn" style="background:#2563eb">Edit</a>
+                        <a href="{% url 'articles-delete' article.id %}" class="btn" style="background:#ef4444">Delete</a>
+                    </span>
+                    {% endif %}
                 </h2>
                 <div class="meta">
                     <strong>Author:</strong> {{ article.author.get_full_name|default:article.author.username }}<br>
@@ -24,7 +38,7 @@
                     {% else %}
                         <strong>Type:</strong> Independent<br>
                     {% endif %}
-                    <strong>Published:</strong> {{ article.created_at|date:"Y-m-d H:i" }}
+                    <strong>Created:</strong> {{ article.created_at|date:"Y-m-d H:i" }}
                     {% if article.is_approved %}
                         <span class="badge badge-approved">✓ Approved</span>
                     {% else %}
@@ -34,14 +48,15 @@
                 <div class="content">
                     {{ article.content|truncatewords:50 }}
                 </div>
-                <a href="{% url 'article_detail' article.pk %}" class="btn">Read More</a>
             </div>
         {% endfor %}
     </div>
 {% else %}
     <div style="background-color: white; padding: 2rem; border-radius: 4px; text-align: center;">
-        <p>No articles available. Subscribe to publishers or journalists to see their articles.</p>
-        <a href="{% url 'publisher_list' %}" class="btn">Browse Publishers</a>
+        <p>No articles created yet.</p>
+        {% if user.role == 'journalist' %}
+        <a href="{% url 'articles-create' %}" class="btn">Create your first article</a>
+        {% endif %}
     </div>
 {% endif %}
 {% endblock %}
