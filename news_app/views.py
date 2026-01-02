@@ -1,6 +1,7 @@
 """
 Views for the news application including API endpoints.
 """
+from django.http import HttpResponse
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -13,6 +14,14 @@ from django.http import HttpResponseForbidden, JsonResponse
 from django.utils import timezone
 from django.db.models import Q
 import logging
+
+
+def home(request):
+    return HttpResponse("""
+        <h1>Welcome to the News Application</h1>
+        <p>You're seeing this because you haven't set up any URLs yet.</p>
+        <p>Admin interface: <a href="/admin/">/admin/</a></p>
+    """)
 
 from .models import CustomUser, Publisher, Article, Newsletter
 from .serializers import (
@@ -70,14 +79,18 @@ class ArticleViewSet(viewsets.ModelViewSet):
         """
         Filter articles based on user role and subscriptions.
         - Readers see approved articles from their subscriptions
-        - Journalists see their own articles
+        - Journalists see their own articles and approved articles
         - Editors see all articles
         """
+        from django.db.models import Q
         user = self.request.user
         
+        if not hasattr(user, 'role'):
+            return Article.objects.none()
+            
         if user.role == 'editor':
             # Editors see all articles
-            return Article.objects.select_related('author', 'publisher', 'approved_by')
+            return Article.objects.all().select_related('author', 'publisher', 'approved_by')
         
         elif user.role == 'journalist':
             # Journalists see their own articles and approved articles
@@ -92,7 +105,8 @@ class ArticleViewSet(viewsets.ModelViewSet):
             journalist_ids = user.journalist_subscriptions.values_list('id', flat=True)
             
             return Article.objects.filter(
-                is_approved=True,
+                is_approved=True
+            ).filter(
                 Q(publisher_id__in=publisher_ids) | Q(author_id__in=journalist_ids)
             ).select_related('author', 'publisher', 'approved_by').distinct()
         
@@ -207,13 +221,17 @@ class PublisherViewSet(viewsets.ReadOnlyModelViewSet):
 @login_required
 def article_list(request):
     """Display articles based on user role and subscriptions."""
+    from django.db.models import Q
     user = request.user
     
-    if user.role == 'reader':
+    if not hasattr(user, 'role'):
+        articles = Article.objects.none()
+    elif user.role == 'reader':
         publisher_ids = user.publisher_subscriptions.values_list('id', flat=True)
         journalist_ids = user.journalist_subscriptions.values_list('id', flat=True)
         articles = Article.objects.filter(
-            is_approved=True,
+            is_approved=True
+        ).filter(
             Q(publisher_id__in=publisher_ids) | Q(author_id__in=journalist_ids)
         ).select_related('author', 'publisher').distinct().order_by('-created_at')
     
