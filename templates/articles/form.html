@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}{% if mode == 'edit' %}Edit Article{% else %}New Article{% endif %} - NewsFlow{% endblock %}
+{% block content %}
+<div class="user-info" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;">
+  <h2 style="font-size:1.25rem;font-weight:700;">{% if mode == 'edit' %}Edit Article{% else %}Create Article{% endif %}</h2>
+  <a href="{% url 'articles-list' %}" class="btn" style="background:#6b7280;">← Back</a>
+</div>
+
+<div class="article-card" style="margin-top:1rem;">
+  <form method="post" enctype="multipart/form-data" style="display:grid;gap:14px;">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="message error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div>
+      <label for="id_title" style="font-weight:600;">Title</label>
+      {{ form.title }}
+      {{ form.title.errors }}
+    </div>
+
+    <div>
+      <label for="id_content" style="font-weight:600;">Content</label>
+      {{ form.content }}
+      {{ form.content.errors }}
+    </div>
+
+    <div>
+      <label for="id_publisher" style="font-weight:600;">Publisher (optional)</label>
+      {{ form.publisher }}
+      <p class="meta" style="margin-top:6px;">Leave blank to publish as an independent journalist.</p>
+      {{ form.publisher.errors }}
+    </div>
+
+    <div>
+      <label for="id_featured_image" style="font-weight:600;">Featured image (optional)</label>
+      {{ form.featured_image }}
+      {{ form.featured_image.errors }}
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <a href="{% url 'articles-list' %}" class="btn" style="background:#6b7280;">Cancel</a>
+      <button type="submit" class="btn">{% if mode == 'edit' %}Save Changes{% else %}Create Article{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
