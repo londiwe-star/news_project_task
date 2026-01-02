@@ -1,0 +1,347 @@
+"""
+Views for the news application including API endpoints.
+"""
+from rest_framework import viewsets, status, permissions
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.pagination import PageNumberPagination
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.models import Group
+from django.views.decorators.http import require_POST
+from django.http import HttpResponseForbidden, JsonResponse
+from django.utils import timezone
+from django.db.models import Q
+import logging
+
+from .models import CustomUser, Publisher, Article, Newsletter
+from .serializers import (
+    ArticleDetailSerializer, ArticleListSerializer,
+    NewsletterDetailSerializer, NewsletterListSerializer,
+    PublisherSerializer, CustomUserSerializer
+)
+
+logger = logging.getLogger(__name__)
+
+
+# ==================== Permission Classes ====================
+
+class IsReader(permissions.BasePermission):
+    """Permission check for Reader role."""
+    def has_permission(self, request, view):
+        return request.user and request.user.is_authenticated and request.user.role == 'reader'
+
+
+class IsJournalist(permissions.BasePermission):
+    """Permission check for Journalist role."""
+    def has_permission(self, request, view):
+        return request.user and request.user.is_authenticated and request.user.role == 'journalist'
+
+
+class IsEditor(permissions.BasePermission):
+    """Permission check for Editor role."""
+    def has_permission(self, request, view):
+        return request.user and request.user.is_authenticated and request.user.role == 'editor'
+
+
+# ==================== Pagination ====================
+
+class StandardResultsSetPagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = 'page_size'
+    max_page_size = 100
+
+
+# ==================== API ViewSets ====================
+
+class ArticleViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for Article model with subscription-based filtering.
+    """
+    pagination_class = StandardResultsSetPagination
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return ArticleDetailSerializer
+        return ArticleListSerializer
+    
+    def get_queryset(self):
+        """
+        Filter articles based on user role and subscriptions.
+        - Readers see approved articles from their subscriptions
+        - Journalists see their own articles
+        - Editors see all articles
+        """
+        user = self.request.user
+        
+        if user.role == 'editor':
+            # Editors see all articles
+            return Article.objects.select_related('author', 'publisher', 'approved_by')
+        
+        elif user.role == 'journalist':
+            # Journalists see their own articles and approved articles
+            return Article.objects.filter(
+                Q(author=user) | Q(is_approved=True)
+            ).select_related('author', 'publisher', 'approved_by')
+        
+        elif user.role == 'reader':
+            # Readers see approved articles from their subscriptions
+            # Get publishers and journalists they're subscribed to
+            publisher_ids = user.publisher_subscriptions.values_list('id', flat=True)
+            journalist_ids = user.journalist_subscriptions.values_list('id', flat=True)
+            
+            return Article.objects.filter(
+                is_approved=True,
+                Q(publisher_id__in=publisher_ids) | Q(author_id__in=journalist_ids)
+            ).select_related('author', 'publisher', 'approved_by').distinct()
+        
+        return Article.objects.none()
+    
+    def create(self, request, *args, **kwargs):
+        """Only journalists can create articles."""
+        if request.user.role != 'journalist':
+            return Response(
+                {'detail': 'Only journalists can create articles.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        return super().create(request, *args, **kwargs)
+    
+    @action(detail=False, methods=['get'])
+    def pending_approval(self, request):
+        """Get articles pending approval (editor only)."""
+        if not IsEditor().has_permission(request, self):
+            return Response(
+                {'detail': 'Only editors can view pending articles.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        queryset = Article.objects.filter(is_approved=False).select_related('author', 'publisher')
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+        
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+    
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        """Approve an article (editor only)."""
+        if not IsEditor().has_permission(request, self):
+            return Response(
+                {'detail': 'Only editors can approve articles.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        article = self.get_object()
+        
+        if article.is_approved:
+            return Response(
+                {'detail': 'Article is already approved.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        article.is_approved = True
+        article.approved_by = request.user
+        article.approved_at = timezone.now()
+        article.save(update_fields=['is_approved', 'approved_by', 'approved_at'])
+        
+        serializer = self.get_serializer(article)
+        return Response(
+            {'detail': 'Article approved successfully.', 'article': serializer.data},
+            status=status.HTTP_200_OK
+        )
+
+
+class NewsletterViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for Newsletter model.
+    """
+    pagination_class = StandardResultsSetPagination
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return NewsletterDetailSerializer
+        return NewsletterListSerializer
+    
+    def get_queryset(self):
+        """Filter newsletters based on user subscriptions."""
+        user = self.request.user
+        return Newsletter.objects.filter(
+            subscribers=user
+        ).select_related('publisher', 'journalist').distinct()
+    
+    @action(detail=True, methods=['post'])
+    def subscribe(self, request, pk=None):
+        """Subscribe to a newsletter."""
+        newsletter = self.get_object()
+        if request.user not in newsletter.subscribers.all():
+            newsletter.subscribers.add(request.user)
+            return Response({'detail': 'Subscribed successfully.'}, status=status.HTTP_200_OK)
+        return Response({'detail': 'Already subscribed.'}, status=status.HTTP_400_BAD_REQUEST)
+    
+    @action(detail=True, methods=['post'])
+    def unsubscribe(self, request, pk=None):
+        """Unsubscribe from a newsletter."""
+        newsletter = self.get_object()
+        if request.user in newsletter.subscribers.all():
+            newsletter.subscribers.remove(request.user)
+            return Response({'detail': 'Unsubscribed successfully.'}, status=status.HTTP_200_OK)
+        return Response({'detail': 'Not subscribed.'}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class PublisherViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    ViewSet for Publisher model (read-only).
+    """
+    queryset = Publisher.objects.all()
+    serializer_class = PublisherSerializer
+    pagination_class = StandardResultsSetPagination
+    permission_classes = [permissions.IsAuthenticated]
+
+
+# ==================== Template Views ====================
+
+@login_required
+def article_list(request):
+    """Display articles based on user role and subscriptions."""
+    user = request.user
+    
+    if user.role == 'reader':
+        publisher_ids = user.publisher_subscriptions.values_list('id', flat=True)
+        journalist_ids = user.journalist_subscriptions.values_list('id', flat=True)
+        articles = Article.objects.filter(
+            is_approved=True,
+            Q(publisher_id__in=publisher_ids) | Q(author_id__in=journalist_ids)
+        ).select_related('author', 'publisher').distinct().order_by('-created_at')
+    
+    elif user.role == 'journalist':
+        articles = Article.objects.filter(
+            Q(author=user) | Q(is_approved=True)
+        ).select_related('author', 'publisher').order_by('-created_at')
+    
+    elif user.role == 'editor':
+        articles = Article.objects.all().select_related('author', 'publisher').order_by('-created_at')
+    
+    else:
+        articles = Article.objects.none()
+    
+    context = {
+        'articles': articles,
+        'user_role': user.role,
+    }
+    return render(request, 'articles/list.html', context)
+
+
+@login_required
+def article_detail(request, pk):
+    """Display article details."""
+    article = get_object_or_404(Article, pk=pk)
+    
+    # Check permissions
+    user = request.user
+    can_view = False
+    
+    if user.role == 'editor':
+        can_view = True
+    elif user.role == 'journalist' and (article.author == user or article.is_approved):
+        can_view = True
+    elif user.role == 'reader' and article.is_approved:
+        # Check if reader is subscribed to publisher or journalist
+        if article.publisher and article.publisher in user.publisher_subscriptions.all():
+            can_view = True
+        elif article.author in user.journalist_subscriptions.all():
+            can_view = True
+    
+    if not can_view:
+        return HttpResponseForbidden("You don't have permission to view this article.")
+    
+    context = {'article': article}
+    return render(request, 'articles/detail.html', context)
+
+
+@login_required
+def pending_articles(request):
+    """Display pending articles for editors."""
+    if request.user.role != 'editor':
+        return HttpResponseForbidden("Only editors can view pending articles.")
+    
+    articles = Article.objects.filter(is_approved=False).select_related('author', 'publisher').order_by('-created_at')
+    context = {'articles': articles}
+    return render(request, 'articles/pending.html', context)
+
+
+@login_required
+@require_POST
+def approve_article(request, article_id):
+    """Approve an article (editor only)."""
+    if request.user.role != 'editor':
+        return JsonResponse({'error': 'Permission denied'}, status=403)
+    
+    article = get_object_or_404(Article, id=article_id)
+    
+    if article.is_approved:
+        return JsonResponse({'error': 'Article already approved'}, status=400)
+    
+    article.is_approved = True
+    article.approved_by = request.user
+    article.approved_at = timezone.now()
+    article.save(update_fields=['is_approved', 'approved_by', 'approved_at'])
+    
+    return JsonResponse({'success': True, 'message': 'Article approved successfully'})
+
+
+@login_required
+def publisher_list(request):
+    """Display list of publishers."""
+    publishers = Publisher.objects.prefetch_related('editors', 'journalists').order_by('name')
+    context = {'publishers': publishers}
+    return render(request, 'publishers/list.html', context)
+
+
+@login_required
+def publisher_detail(request, pk):
+    """Display publisher details and manage subscriptions."""
+    publisher = get_object_or_404(Publisher, pk=pk)
+    
+    is_subscribed = (
+        request.user.role == 'reader' and
+        publisher in request.user.publisher_subscriptions.all()
+    )
+    
+    context = {
+        'publisher': publisher,
+        'is_subscribed': is_subscribed,
+    }
+    return render(request, 'publishers/detail.html', context)
+
+
+@login_required
+@require_POST
+def subscribe_publisher(request, publisher_id):
+    """Subscribe to a publisher."""
+    if request.user.role != 'reader':
+        return JsonResponse({'error': 'Only readers can subscribe'}, status=403)
+    
+    publisher = get_object_or_404(Publisher, id=publisher_id)
+    
+    if publisher not in request.user.publisher_subscriptions.all():
+        request.user.publisher_subscriptions.add(publisher)
+        return JsonResponse({'success': True, 'message': 'Subscribed successfully'})
+    
+    return JsonResponse({'error': 'Already subscribed'}, status=400)
+
+
+@login_required
+@require_POST
+def unsubscribe_publisher(request, publisher_id):
+    """Unsubscribe from a publisher."""
+    publisher = get_object_or_404(Publisher, id=publisher_id)
+    
+    if publisher in request.user.publisher_subscriptions.all():
+        request.user.publisher_subscriptions.remove(publisher)
+        return JsonResponse({'success': True, 'message': 'Unsubscribed successfully'})
+    
+    return JsonResponse({'error': 'Not subscribed'}, status=400)

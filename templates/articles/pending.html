@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+
+{% block title %}Pending Approval - News Application{% endblock %}
+
+{% block content %}
+<h1>Pending Article Approvals</h1>
+
+{% if articles %}
+    <div class="articles">
+        {% for article in articles %}
+            <div class="article-card">
+                <h2>{{ article.title }}</h2>
+                <div class="meta">
+                    <strong>Author:</strong> {{ article.author.get_full_name|default:article.author.username }}<br>
+                    {% if article.publisher %}
+                        <strong>Publisher:</strong> {{ article.publisher.name }}<br>
+                    {% endif %}
+                    <strong>Submitted:</strong> {{ article.created_at|date:"Y-m-d H:i" }}
+                    <span class="badge badge-pending">⏳ Pending Review</span>
+                </div>
+                <div class="content">
+                    {{ article.content|truncatewords:50 }}
+                </div>
+                <div style="display: flex; gap: 1rem;">
+                    <a href="{% url 'article_detail' article.pk %}" class="btn">Review Full Article</a>
+                    <form method="POST" action="{% url 'approve_article' article.id %}" style="display: inline;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn" style="background-color: #4CAF50;">✓ Approve</button>
+                    </form>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div style="background-color: white; padding: 2rem; border-radius: 4px; text-align: center;">
+        <p>No pending articles to review.</p>
+    </div>
+{% endif %}
+{% endblock %}

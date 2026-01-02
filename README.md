@@ -1,262 +1,219 @@
-# Django News Application
+# News Application - Django Backend
 
-A comprehensive news platform built with Django featuring role-based access control, article management, subscriptions, automated notifications, and a RESTful API.
+A comprehensive Django-based news platform with role-based access control, automated email/social media notifications, and a RESTful API.
 
 ## Features
 
-### User Roles & Permissions
-- **Readers**: View articles, subscribe to publishers and journalists
-- **Journalists**: Create, edit, and submit articles for approval
-- **Editors**: Review and approve articles for publication
+### User Roles
+- **Readers**: Subscribe to publishers and journalists, view approved articles
+- **Journalists**: Write and submit articles for approval, publish newsletters
+- **Editors**: Review and approve articles, manage publishers and journalists
 
 ### Core Functionality
-- Custom user authentication with role-based access control
-- Article creation and approval workflow
-- Publisher and journalist profiles
-- Subscription system (subscribe to publishers or individual journalists)
-- Automated email notifications when articles are approved
-- Automatic posting to X (Twitter) when articles are published
-- RESTful API with subscription-based filtering
-- Comprehensive unit tests for API endpoints
+- **Article Management**: Complete workflow from submission to publication
+- **Publisher System**: Multiple editors and journalists per publication
+- **Subscriptions**: Readers can subscribe to publishers or individual journalists
+- **Automated Notifications**: Email subscribers when articles are approved
+- **Social Media Integration**: Auto-post approved articles to X (Twitter)
+- **RESTful API**: Complete API for third-party integrations
+- **Role-Based Access Control**: Group-based permissions system
 
-## Technology Stack
+### API Endpoints
+- `GET/POST /api/articles/` - List/create articles
+- `GET /api/articles/{id}/` - Article details
+- `POST /api/articles/{id}/approve/` - Approve article (editors only)
+- `GET /api/articles/pending_approval/` - Pending articles (editors only)
+- `GET/POST /api/newsletters/` - Newsletter management
+- `POST /api/newsletters/{id}/subscribe/` - Subscribe to newsletter
+- `GET /api/publishers/` - List publishers
 
-- **Backend**: Django 4.2+
-- **Database**: MariaDB
-- **API**: Django REST Framework
-- **Email**: Django Email System
-- **External APIs**: X (Twitter) API v2
+## Installation
 
-## Installation & Setup
-
-### Prerequisites
+### Requirements
 - Python 3.8+
-- MariaDB 10.5+
-- pip (Python package manager)
+- MariaDB/MySQL
+- pip
 
-### 1. Clone or Extract the Project
+### Setup
 
+1. **Clone the repository**
+   ```bash
+   git clone <repository-url>
+   cd news_project
+   ```
+
+2. **Create virtual environment**
+   ```bash
+   python -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   ```
+
+3. **Install dependencies**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. **Configure database**
+   - Create MariaDB database: `CREATE DATABASE news_db;`
+   - Update `settings.py` with your database credentials
+
+5. **Apply migrations**
+   ```bash
+   python manage.py migrate
+   ```
+
+6. **Create superuser**
+   ```bash
+   python manage.py createsuperuser
+   ```
+
+7. **Run development server**
+   ```bash
+   python manage.py runserver
+   ```
+
+8. **Access the application**
+   - Web Interface: http://localhost:8000
+   - Admin Panel: http://localhost:8000/admin
+   - API: http://localhost:8000/api/
+
+## Configuration
+
+### Email Setup (Gmail)
+1. Enable 2-factor authentication on your Gmail account
+2. Generate an App Password
+3. Update `.env` with your credentials:
+   ```
+   EMAIL_HOST_USER=your_email@gmail.com
+   EMAIL_HOST_PASSWORD=your_app_password
+   ```
+
+### X (Twitter) API Setup
+1. Register at https://developer.twitter.com
+2. Create an API v2 project with elevated access
+3. Generate your Bearer Token
+4. Update `.env` with your credentials:
+   ```
+   TWITTER_BEARER_TOKEN=your_bearer_token
+   ```
+
+## Usage
+
+### Creating Articles (Journalists)
+1. Login with journalist account
+2. Navigate to article creation
+3. Fill in title, content, select publisher
+4. Submit for approval
+
+### Approving Articles (Editors)
+1. Login with editor account
+2. Go to "Pending Approval"
+3. Review article details
+4. Click "Approve" - triggers email and tweet
+
+### Subscribing (Readers)
+1. Login with reader account
+2. Browse publishers
+3. Click "Subscribe"
+4. Receive emails when subscribed publishers publish articles
+
+## Testing
+
+Run automated tests:
 ```bash
-cd news_project
+python manage.py test news_app
 ```
 
-### 2. Create Virtual Environment
-
+View coverage:
 ```bash
-python -m venv venv
-
-# On Windows
-venv\Scripts\activate
-
-# On Mac/Linux
-source venv/bin/activate
+coverage run --source='.' manage.py test news_app
+coverage report
 ```
 
-### 3. Install Dependencies
+## API Documentation
 
+### Authentication
+All API endpoints require authentication. Use session authentication or token-based auth.
+
+### Example Requests
+
+**List Articles (with subscription filtering)**
 ```bash
-pip install -r requirements.txt
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  http://localhost:8000/api/articles/
 ```
 
-### 4. Configure Database
-
-Create a MariaDB database:
-
-```sql
-CREATE DATABASE NewsAppDb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
-
-### 5. Environment Configuration
-
-Copy `.env.example` to `.env` and configure your settings:
-
+**Approve Article (editors only)**
 ```bash
-cp .env.example .env
+curl -X POST \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  http://localhost:8000/api/articles/1/approve/
 ```
-
-Edit `.env` with your actual credentials:
-- Database credentials
-- Email configuration (for Gmail, use an App Password)
-- Twitter API credentials (optional, for posting to X)
-
-### 6. Run Migrations
-
-```bash
-python manage.py makemigrations
-python manage.py migrate
-```
-
-### 7. Create Superuser
-
-```bash
-python manage.py createsuperuser
-```
-
-### 8. Create Initial Data (Optional)
-
-Use the Django admin panel to create:
-- Publishers
-- Users with different roles (Reader, Journalist, Editor)
-
-### 9. Run Development Server
-
-```bash
-python manage.py runserver
-```
-
-Visit `http://127.0.0.1:8000/` in your browser.
-
-## Usage Guide
-
-### For Readers
-1. Register with the "Reader" role
-2. Browse publishers and journalists
-3. Subscribe to publishers or journalists you're interested in
-4. View your personalized feed in "My Feed"
-5. Receive email notifications when new articles are published
-
-### For Journalists
-1. Register with the "Journalist" role
-2. Create articles from the Journalist Dashboard
-3. Optionally affiliate with publishers
-4. Submit articles for editor approval
-5. Track article status (Pending/Approved)
-
-### For Editors
-1. Register with the "Editor" role
-2. Review pending articles in the Editor Dashboard
-3. Approve or reject articles
-4. When approved, subscribers are automatically notified via email
-5. Approved articles are automatically posted to X (Twitter) if configured
-
-### API Access
-
-The REST API is available at `/api/` endpoints:
-
-**Endpoints:**
-- `GET /api/articles/` - Get articles from subscriptions
-- `GET /api/articles/by_publisher/?publisher_id=X` - Filter by publisher
-- `GET /api/articles/by_journalist/?journalist_id=X` - Filter by journalist
-- `GET /api/articles/subscriptions/` - View subscription info
-- `GET /api/publishers/` - List all publishers
-- `GET /api/journalists/` - List all journalists
-
-**Authentication**: Basic Authentication or Session Authentication
-
-**Example Request:**
-```bash
-curl -u username:password http://127.0.0.1:8000/api/articles/
-```
-
-## Running Tests
-
-Run the automated unit tests:
-
-```bash
-python manage.py test news
-```
-
-This will test:
-- API authentication
-- Subscription-based article filtering
-- Publisher and journalist filtering
-- Permission checks
-- Data integrity
 
 ## Project Structure
 
 ```
 news_project/
-├── news/                      # Main application
-│   ├── models.py             # Database models
-│   ├── views.py              # View logic
-│   ├── forms.py              # Forms
-│   ├── serializers.py        # API serializers
-│   ├── api_views.py          # API views
-│   ├── signals.py            # Django signals for automation
-│   ├── tests.py              # Unit tests
-│   ├── urls.py               # URL routing
-│   └── api_urls.py           # API URL routing
-├── news_project/             # Project configuration
-│   ├── settings.py           # Django settings
-│   ├── urls.py               # Root URL configuration
-│   └── wsgi.py              # WSGI configuration
-├── templates/                # HTML templates
-│   ├── base.html            # Base template
-│   └── news/                # App-specific templates
-├── manage.py                # Django management script
-├── requirements.txt         # Python dependencies
-└── README.md               # This file
+├── news_project/
+│   ├── settings.py      # Django settings
+│   ├── urls.py          # Main URL routing
+│   └── wsgi.py
+├── news_app/
+│   ├── models.py        # Database models
+│   ├── views.py         # Views and ViewSets
+│   ├── serializers.py   # DRF serializers
+│   ├── signals.py       # Email/Twitter notifications
+│   ├── tests.py         # Unit tests
+│   └── urls.py          # App URL routing
+├── templates/           # HTML templates
+├── manage.py
+└── requirements.txt
 ```
 
-## Key Models
+## Database Schema
 
-- **CustomUser**: Extended user model with role-based fields
-- **Publisher**: News organizations
+### Key Tables
+- **CustomUser**: Extended Django User with role and subscription fields
+- **Publisher**: News publications with editors and journalists
 - **Article**: News articles with approval workflow
-- **Newsletter**: Newsletter content (extendable feature)
+- **Newsletter**: Publications authored by journalists or publishers
 
-## Automated Features
+## Security Considerations
 
-### Email Notifications
-When an editor approves an article, the system automatically:
-1. Identifies all readers subscribed to the publisher or journalist
-2. Sends mass emails with article details
-3. Includes a link to read the full article
+- Implements Role-Based Access Control (RBAC)
+- Validates user permissions for all operations
+- Uses Django's CSRF protection
+- Sensitive data stored in environment variables
+- SQL injection prevention via ORM
 
-### X (Twitter) Integration
-Upon article approval, the system:
-1. Generates a tweet with article title and summary
-2. Posts to the configured X account using the API
-3. Includes a link back to the article
+## Performance Optimizations
 
-## Security Features
-
-- Role-based access control (RBAC)
-- Group-based permissions
-- Password validation
-- CSRF protection
-- SQL injection prevention (Django ORM)
-- Secure session management
-
-## Development Notes
-
-- The application uses Django Signals (`post_save`) to trigger automated actions
-- All API endpoints require authentication
-- API results are filtered based on user subscriptions
-- Unit tests cover all critical API functionality
-- Code follows PEP 8 style guidelines
+- Database indexing on frequently queried fields
+- Query optimization with `select_related()` and `prefetch_related()`
+- Pagination on all list endpoints
+- Caching strategies for frequently accessed data
 
 ## Troubleshooting
 
 ### Email not sending
-- Check your email provider allows SMTP access
-- For Gmail, create an App Password instead of using your regular password
-- Ensure `EMAIL_USE_TLS` is set to `True`
+- Check EMAIL_HOST_USER and EMAIL_HOST_PASSWORD in settings
+- Verify Gmail app password is correctly generated
+- Check spam folder
 
-### Twitter posts not working
-- Verify all Twitter API credentials are correct
-- Ensure you have "Elevated" access for Twitter API v2
-- Check that your app has Read and Write permissions
+### Twitter API errors
+- Verify TWITTER_BEARER_TOKEN is correct
+- Ensure API has elevated access
+- Check Twitter API v2 quota limits
 
 ### Database connection errors
 - Verify MariaDB is running
-- Check database credentials in `.env`
-- Ensure the database exists and is accessible
-
-## Future Enhancements
-
-- Add newsletter scheduling functionality
-- Implement article categories and tags
-- Add search functionality
-- Implement article comments
-- Add analytics dashboard
-- Support for multiple languages
+- Check database credentials in settings.py
+- Ensure database exists
 
 ## License
 
-This project is created for educational purposes as part of a Django capstone project.
+This project is part of a Django capstone project for educational purposes.
 
 ## Support
 
-For issues or questions, please refer to the Django documentation at https://docs.djangoproject.com/
+For issues or questions, please create an issue in the repository.

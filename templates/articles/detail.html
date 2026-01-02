@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ article.title }} - News Application{% endblock %}
+
+{% block content %}
+<div style="background-color: white; padding: 2rem; border-radius: 4px; margin-bottom: 2rem;">
+    <h1>{{ article.title }}</h1>
+    
+    <div style="color: #666; margin-bottom: 1.5rem; border-bottom: 1px solid #eee; padding-bottom: 1rem;">
+        <p>
+            <strong>Author:</strong> {{ article.author.get_full_name|default:article.author.username }}<br>
+            {% if article.publisher %}
+                <strong>Publisher:</strong> {{ article.publisher.name }}<br>
+            {% else %}
+                <strong>Type:</strong> Independent Journalist<br>
+            {% endif %}
+            <strong>Published:</strong> {{ article.created_at|date:"Y-m-d H:i" }}
+            {% if article.approved_at %}
+                <br><strong>Approved:</strong> {{ article.approved_at|date:"Y-m-d H:i" }}
+            {% endif %}
+        </p>
+        {% if article.is_approved %}
+            <span class="badge badge-approved">✓ Approved</span>
+        {% else %}
+            <span class="badge badge-pending">⏳ Pending</span>
+        {% endif %}
+    </div>
+    
+    {% if article.featured_image %}
+        <img src="{{ article.featured_image.url }}" style="max-width: 100%; height: auto; margin-bottom: 2rem; border-radius: 4px;">
+    {% endif %}
+    
+    <div style="line-height: 1.8; font-size: 1.05rem;">
+        {{ article.content }}
+    </div>
+    
+    {% if user.role == 'editor' and not article.is_approved %}
+        <div style="margin-top: 2rem; padding-top: 2rem; border-top: 1px solid #eee;">
+            <h3>Editorial Actions</h3>
+            <form method="POST" action="{% url 'approve_article' article.id %}" style="display: inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn" style="background-color: #4CAF50;">Approve Article</button>
+            </form>
+        </div>
+    {% endif %}
+</div>
+
+<a href="{% url 'article_list' %}" class="btn" style="background-color: #2196F3;">← Back to Articles</a>
+{% endblock %}
