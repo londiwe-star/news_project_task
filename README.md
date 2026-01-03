@@ -2,6 +2,72 @@
 
 A comprehensive Django-based news platform with role-based access control, automated email/social media notifications, and a RESTful API.
 
+## Quick Start: From Clone to API Tests (Step-by-Step)
+
+1. Create and activate a virtual environment
+   ```bash
+   python -m venv venv
+   source venv/bin/activate   # Windows: venv\Scripts\activate
+   ```
+
+2. Install dependencies
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. Configure database
+   - Ensure your database settings in `news_project/settings.py` are correct (MariaDB/MySQL or SQLite).
+   - Create the database if using MariaDB/MySQL.
+
+4. Apply migrations and create role groups/permissions
+   ```bash
+   python manage.py migrate
+   ```
+
+5. Load demo data for quick testing (creates users, publishers, articles/newsletters, subscriptions)
+   ```bash
+   python manage.py seed_demo
+   ```
+   - Demo credentials:
+     - Editor: `editor1` / `EditorPass123!`
+     - Journalist: `journalist1` / `JournalistPass123!`
+     - Reader: `reader1` / `ReaderPass123!`
+
+6. Run the development server (optional for manual testing)
+   ```bash
+   python manage.py runserver
+   ```
+   - Web UI: http://localhost:8000
+   - API root: http://localhost:8000/api/
+
+7. Run automated API tests (subscription filtering, roles, etc.)
+   ```bash
+   python manage.py test news_app
+   ```
+
+8. (Optional) Configure email/Twitter in `.env` to see approval notifications
+   - See the Configuration section below.
+
+## Manual API Testing (curl/Postman)
+
+1. Authenticate (use session via Django login or add token if configured). With session auth, log in at `/admin/` or `/login/`, then call endpoints.
+
+2. Reader fetching subscribed articles (after seed_demo)
+   ```bash
+   curl -s -b cookiejar -c cookiejar http://localhost:8000/api/articles/
+   ```
+
+3. Editor approving an article
+   ```bash
+   # Replace 1 with a pending article ID
+   curl -X POST -b cookiejar -c cookiejar http://localhost:8000/api/articles/1/approve/
+   ```
+
+4. List newsletters (role-aware)
+   ```bash
+   curl -s -b cookiejar -c cookiejar http://localhost:8000/api/newsletters/
+   ```
+
 ## Features
 
 ### User Roles

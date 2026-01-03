@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}{% if mode == 'edit' %}Edit Newsletter{% else %}New Newsletter{% endif %} - NewsFlow{% endblock %}
+{% block content %}
+<div class="user-info" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;">
+  <h2 style="font-size:1.5rem;font-weight:800;margin:0;">{% if mode == 'edit' %}Edit Newsletter{% else %}Create Newsletter{% endif %}</h2>
+  <a href="{% url 'newsletters-list' %}" class="btn btn-outline">← Back</a>
+</div>
+
+<div class="article-card" style="margin-top:1rem;">
+  <form method="post" style="display:grid;gap:18px;padding:1rem;">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="message error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div>
+      <label for="id_title" style="font-weight:600;display:block;margin-bottom:6px;">Title</label>
+      {{ form.title }}
+      {{ form.title.errors }}
+    </div>
+
+    <div>
+      <label for="id_description" style="font-weight:600;display:block;margin-bottom:6px;">Description</label>
+      {{ form.description }}
+      {{ form.description.errors }}
+    </div>
+
+    <div>
+      <label for="id_publisher" style="font-weight:600;display:block;margin-bottom:6px;">Publisher (optional)</label>
+      {{ form.publisher }}
+      <div class="meta">Leave blank if independent.</div>
+      {{ form.publisher.errors }}
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <a href="{% url 'newsletters-list' %}" class="btn btn-outline">Cancel</a>
+      <button type="submit" class="btn btn-primary">{% if mode == 'edit' %}Save Changes{% else %}Create Newsletter{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,68 @@
+%% Mermaid UML-style class diagram for News Application
+%% Render with: https://mermaid.live/ or VSCode Mermaid preview
+classDiagram
+    direction LR
+
+    class CustomUser {
+      +id: int
+      +username: str
+      +email: str
+      +password: str
+      +role: enum(reader|journalist|editor)
+      +publisher_subscriptions: M2M<Publisher>
+      +journalist_subscriptions: M2M<CustomUser>
+      +published_articles: M2M<Article>
+      +published_newsletters: M2M<Newsletter>
+      +created_at: datetime
+      +updated_at: datetime
+    }
+
+    class Publisher {
+      +id: int
+      +name: str
+      +description: text
+      +website: url
+      +editors: M2M<CustomUser>
+      +journalists: M2M<CustomUser>
+      +created_at: datetime
+      +updated_at: datetime
+    }
+
+    class Article {
+      +id: int
+      +title: str
+      +content: text
+      +featured_image: image
+      +is_approved: bool
+      +approved_at: datetime
+      +created_at: datetime
+      +updated_at: datetime
+      +author: FK<CustomUser>(journalist)
+      +publisher: FK<Publisher|null>
+      +approved_by: FK<CustomUser|null>(editor)
+    }
+
+    class Newsletter {
+      +id: int
+      +title: str
+      +description: text
+      +created_at: datetime
+      +updated_at: datetime
+      +publisher: FK<Publisher|null>
+      +journalist: FK<CustomUser|null>(journalist)
+      +subscribers: M2M<CustomUser>(reader)
+    }
+
+    %% Relationships
+    CustomUser "*" -- "*" Publisher : publisher_subscriptions
+    CustomUser "*" -- "*" CustomUser : journalist_subscriptions
+    CustomUser "1" -- "*" Article : author
+    Publisher "1" -- "*" Article : publisher
+    CustomUser "1" -- "*" Article : approved_by (editor)
+    CustomUser "*" -- "*" Article : published_articles (journalist)
+
+    Publisher "1" -- "*" Newsletter : publisher
+    CustomUser "1" -- "*" Newsletter : journalist
+    CustomUser "*" -- "*" Newsletter : subscribers (reader)
+    Publisher "*" -- "*" CustomUser : editors
+    Publisher "*" -- "*" CustomUser : journalists

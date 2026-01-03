@@ -19,6 +19,7 @@ AUTH_USER_MODEL = 'news_app.CustomUser'
 # Authentication redirects
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
+LOGIN_URL = '/login/'
 
 ALLOWED_HOSTS = ['*']
 

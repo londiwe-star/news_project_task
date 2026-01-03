@@ -1,63 +1,62 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ publisher.name }} - News Application{% endblock %}
+{% block title %}{{ publisher.name }} - NewsFlow{% endblock %}
 
 {% block content %}
-<div style="background-color: white; padding: 2rem; border-radius: 4px; margin-bottom: 2rem;">
-    <h1>{{ publisher.name }}</h1>
-    
-    <div style="color: #666; margin-bottom: 1.5rem;">
-        {% if publisher.website %}
-            <p><strong>Website:</strong> <a href="{{ publisher.website }}" target="_blank">{{ publisher.website }}</a></p>
-        {% endif %}
-        <p><strong>Description:</strong> {{ publisher.description }}</p>
-        <p><strong>Editors:</strong> {{ publisher.editors.count }}</p>
-        <p><strong>Journalists:</strong> {{ publisher.journalists.count }}</p>
+<div class="article-card" style="padding:1.25rem;">
+  <div class="article-content">
+    <div class="article-meta" style="justify-content:space-between;display:flex;">
+      <div>
+        <span>{{ publisher.created_at|date:"M j, Y" }}</span>
+      </div>
+      {% if publisher.website %}
+        <a href="{{ publisher.website }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">Website</a>
+      {% endif %}
     </div>
-    
-    {% if user.role == 'reader' %}
-        <div style="margin-bottom: 2rem;">
-            {% if is_subscribed %}
-                <form method="POST" action="{% url 'unsubscribe_publisher' publisher.id %}" style="display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-danger">Unsubscribe</button>
-                </form>
-                <p style="color: #4CAF50; margin-top: 0.5rem;">✓ You are subscribed to this publisher</p>
-            {% else %}
-                <form method="POST" action="{% url 'subscribe_publisher' publisher.id %}" style="display: inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn">Subscribe</button>
-                </form>
-            {% endif %}
+    <h1 class="article-title" style="font-size:1.5rem;">{{ publisher.name }}</h1>
+    <p class="article-excerpt">{{ publisher.description|default:"No description provided." }}</p>
+    <div class="article-author" style="margin-top:1rem;">
+      <div class="author-info">
+        <span class="author-name">Editors: {{ publisher.editors.all|length }}</span>
+        <span class="author-role">Journalists: {{ publisher.journalists.all|length }}</span>
+      </div>
+      {% if user.role == 'reader' %}
+        <div style="margin-left:auto;display:flex;gap:10px;align-items:center;">
+          {% if is_subscribed %}
+            <form method="POST" action="{% url 'publishers-unsubscribe' publisher.id %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline">Unsubscribe</button>
+            </form>
+            <span class="meta">You are subscribed</span>
+          {% else %}
+            <form method="POST" action="{% url 'publishers-subscribe' publisher.id %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary">Subscribe</button>
+            </form>
+          {% endif %}
         </div>
-    {% endif %}
-    
-    <h2 style="margin-top: 2rem; margin-bottom: 1rem;">Recent Articles</h2>
-    {% with articles=publisher.articles.filter %}
-        {% if publisher.articles.all %}
-            <div class="articles">
-                {% for article in publisher.articles.all|slice:":5" %}
-                    <div class="article-card">
-                        <h3>
-                            <a href="{% url 'article_detail' article.pk %}" style="color: inherit; text-decoration: none;">
-                                {{ article.title }}
-                            </a>
-                        </h3>
-                        <div class="meta">
-                            <strong>Author:</strong> {{ article.author.get_full_name|default:article.author.username }}<br>
-                            <strong>Published:</strong> {{ article.created_at|date:"Y-m-d" }}
-                            {% if article.is_approved %}
-                                <span class="badge badge-approved">✓ Approved</span>
-                            {% endif %}
-                        </div>
-                    </div>
-                {% endfor %}
+      {% endif %}
+    </div>
+
+    <h2 class="section-title" style="margin-top:2rem;">Recent Articles</h2>
+    <div class="article-grid">
+      {% for article in publisher.articles.all|slice:":6" %}
+        <div class="article-card">
+          <div class="article-content">
+            <div class="article-meta">
+              <span>{{ article.created_at|date:"M j, Y" }}</span>
+              {% if article.is_approved %}<span class="article-date">Approved</span>{% endif %}
             </div>
-        {% else %}
-            <p>No articles published yet.</p>
-        {% endif %}
-    {% endwith %}
+            <h3 class="article-title">{{ article.title }}</h3>
+            <p class="article-excerpt">{{ article.content|truncatewords:26 }}</p>
+          </div>
+        </div>
+      {% empty %}
+        <div class="text-center" style="grid-column:1/-1;padding:2rem 0;">No articles published yet.</div>
+      {% endfor %}
+    </div>
+  </div>
 </div>
 
-<a href="{% url 'publisher_list' %}" class="btn" style="background-color: #2196F3;">← Back to Publishers</a>
+<a href="{% url 'publishers-list' %}" class="btn btn-outline">← Back to Publishers</a>
 {% endblock %}

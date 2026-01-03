@@ -32,12 +32,29 @@ def dashboard(request):
     approved_articles = Article.objects.filter(is_approved=True).count()
     pending_articles = Article.objects.filter(is_approved=False).count()
 
-    # User-specific data
-    my_articles = Article.objects.filter(author=user).order_by('-created_at')[:10]
-    subs_publishers = getattr(user, 'publisher_subscriptions', None)
-    subs_journalists = getattr(user, 'journalist_subscriptions', None)
-    publishers_count = subs_publishers.count() if subs_publishers is not None else 0
-    journalists_count = subs_journalists.count() if subs_journalists is not None else 0
+    # Role-specific data
+    publishers_count = 0
+    journalists_count = 0
+    if user.role == 'editor' or user.is_superuser:
+        # Editors: show pending submissions
+        my_articles = Article.objects.filter(is_approved=False).order_by('-created_at')[:10]
+    elif user.role == 'journalist':
+        # Journalists: show their own recent
+        my_articles = Article.objects.filter(author=user).order_by('-created_at')[:10]
+    else:
+        # Readers: feed from subscriptions (approved only)
+        subs_publishers = getattr(user, 'publisher_subscriptions', None)
+        subs_journalists = getattr(user, 'journalist_subscriptions', None)
+        publishers_count = subs_publishers.count() if subs_publishers is not None else 0
+        journalists_count = subs_journalists.count() if subs_journalists is not None else 0
+        if publishers_count or journalists_count:
+            my_articles = Article.objects.filter(
+                is_approved=True
+            ).filter(
+                Q(publisher__in=subs_publishers.all()) | Q(author__in=subs_journalists.all())
+            ).order_by('-created_at')[:10]
+        else:
+            my_articles = Article.objects.none()
 
     context = {
         'user': user,
@@ -58,6 +75,8 @@ from .serializers import (
 )
 from .forms import CustomUserCreationForm
 from .forms import ArticleForm
+from .forms import PublisherForm
+from .forms import NewsletterForm
 
 logger = logging.getLogger(__name__)
 
@@ -105,9 +124,10 @@ def article_create(request):
         return HttpResponseForbidden("Only journalists can create articles.")
     if request.method == 'POST':
         form = ArticleForm(request.POST, request.FILES)
+        # Ensure model validation that relies on author passes
+        form.instance.author = request.user
         if form.is_valid():
             article = form.save(commit=False)
-            article.author = request.user
             article.is_approved = False
             article.save()
             return redirect('/articles/')
@@ -118,10 +138,11 @@ def article_create(request):
 
 @login_required
 def article_edit(request, article_id):
-    if getattr(request.user, 'role', '') != 'journalist':
-        return HttpResponseForbidden("Only journalists can edit articles.")
+    # Editors can edit any article; journalists can edit their own
+    if request.user.role not in ('journalist', 'editor') and not request.user.is_superuser:
+        return HttpResponseForbidden("You do not have permission to edit articles.")
     article = get_object_or_404(Article, pk=article_id)
-    if article.author_id != request.user.id:
+    if request.user.role == 'journalist' and article.author_id != request.user.id:
         return HttpResponseForbidden("You can only edit your own articles.")
     if request.method == 'POST':
         form = ArticleForm(request.POST, request.FILES, instance=article)
@@ -135,15 +156,90 @@ def article_edit(request, article_id):
 
 @login_required
 def article_delete(request, article_id):
-    if getattr(request.user, 'role', '') != 'journalist':
-        return HttpResponseForbidden("Only journalists can delete articles.")
+    # Editors can delete any article; journalists can delete their own
+    if request.user.role not in ('journalist', 'editor') and not request.user.is_superuser:
+        return HttpResponseForbidden("You do not have permission to delete articles.")
     article = get_object_or_404(Article, pk=article_id)
-    if article.author_id != request.user.id:
+    if request.user.role == 'journalist' and article.author_id != request.user.id:
         return HttpResponseForbidden("You can only delete your own articles.")
     if request.method == 'POST':
         article.delete()
         return redirect('/articles/')
     return render(request, 'articles/confirm_delete.html', {'article': article})
+
+
+# ==================== Editor: Create Publisher ====================
+@login_required
+def publisher_create(request):
+    if request.user.role != 'editor' and not request.user.is_superuser:
+        return HttpResponseForbidden("Only editors can create publishers.")
+    if request.method == 'POST':
+        form = PublisherForm(request.POST)
+        if form.is_valid():
+            form.save()
+            return redirect('/dashboard/')
+    else:
+        form = PublisherForm()
+    return render(request, 'publishers/form.html', {'form': form})
+
+
+# ==================== Newsletter Management (Editor/Journalist) ====================
+@login_required
+def newsletters_list(request):
+    if request.user.role not in ('journalist', 'editor') and not request.user.is_superuser:
+        return HttpResponseForbidden("You do not have permission to view newsletters.")
+    if request.user.role == 'editor' or request.user.is_superuser:
+        qs = Newsletter.objects.all().select_related('publisher', 'journalist').order_by('-created_at')
+    else:
+        qs = Newsletter.objects.filter(journalist=request.user).select_related('publisher', 'journalist').order_by('-created_at')
+    return render(request, 'newsletters/list.html', {'newsletters': qs})
+
+
+@login_required
+def newsletter_create(request):
+    if request.user.role not in ('journalist', 'editor') and not request.user.is_superuser:
+        return HttpResponseForbidden("You do not have permission to create newsletters.")
+    if request.method == 'POST':
+        form = NewsletterForm(request.POST)
+        if form.is_valid():
+            nl = form.save(commit=False)
+            if request.user.role == 'journalist':
+                nl.journalist = request.user
+            nl.save()
+            return redirect('/newsletters/')
+    else:
+        form = NewsletterForm()
+    return render(request, 'newsletters/form.html', {'form': form, 'mode': 'create'})
+
+
+@login_required
+def newsletter_edit(request, newsletter_id):
+    if request.user.role not in ('journalist', 'editor') and not request.user.is_superuser:
+        return HttpResponseForbidden("You do not have permission to edit newsletters.")
+    nl = get_object_or_404(Newsletter, pk=newsletter_id)
+    if request.user.role == 'journalist' and nl.journalist_id != request.user.id:
+        return HttpResponseForbidden("You can only edit your own newsletters.")
+    if request.method == 'POST':
+        form = NewsletterForm(request.POST, instance=nl)
+        if form.is_valid():
+            form.save()
+            return redirect('/newsletters/')
+    else:
+        form = NewsletterForm(instance=nl)
+    return render(request, 'newsletters/form.html', {'form': form, 'mode': 'edit', 'newsletter': nl})
+
+
+@login_required
+def newsletter_delete(request, newsletter_id):
+    if request.user.role not in ('journalist', 'editor') and not request.user.is_superuser:
+        return HttpResponseForbidden("You do not have permission to delete newsletters.")
+    nl = get_object_or_404(Newsletter, pk=newsletter_id)
+    if request.user.role == 'journalist' and nl.journalist_id != request.user.id:
+        return HttpResponseForbidden("You can only delete your own newsletters.")
+    if request.method == 'POST':
+        nl.delete()
+        return redirect('/newsletters/')
+    return render(request, 'newsletters/confirm_delete.html', {'newsletter': nl})
 # ==================== Permission Classes ====================
 
 class IsReader(permissions.BasePermission):
@@ -292,11 +388,26 @@ class NewsletterViewSet(viewsets.ModelViewSet):
         return NewsletterListSerializer
     
     def get_queryset(self):
-        """Filter newsletters based on user subscriptions."""
+        """Filter newsletters based on role.
+        - Editors: all newsletters
+        - Journalists: their own or those under publishers they belong to
+        - Readers: newsletters they are subscribed to
+        """
+        from django.db.models import Q
         user = self.request.user
-        return Newsletter.objects.filter(
-            subscribers=user
-        ).select_related('publisher', 'journalist').distinct()
+        if not hasattr(user, 'role'):
+            return Newsletter.objects.none()
+        if user.role == 'editor':
+            return Newsletter.objects.all().select_related('publisher', 'journalist')
+        elif user.role == 'journalist':
+            publishers = user.employed_at.all()
+            return Newsletter.objects.filter(
+                Q(journalist=user) | Q(publisher__in=publishers)
+            ).select_related('publisher', 'journalist').distinct()
+        else:
+            return Newsletter.objects.filter(
+                subscribers=user
+            ).select_related('publisher', 'journalist').distinct()
     
     @action(detail=True, methods=['post'])
     def subscribe(self, request, pk=None):
@@ -404,6 +515,25 @@ def pending_articles(request):
 
 @login_required
 @require_POST
+def approve_articles_bulk(request):
+    """Approve multiple articles at once (editor only)."""
+    if request.user.role != 'editor':
+        return HttpResponseForbidden("Only editors can approve articles.")
+    ids = request.POST.getlist('article_ids')
+    if not ids:
+        return redirect('/articles/pending/')
+    qs = Article.objects.filter(id__in=ids, is_approved=False)
+    now = timezone.now()
+    for a in qs:
+        a.is_approved = True
+        a.approved_by = request.user
+        a.approved_at = now
+        a.save(update_fields=['is_approved', 'approved_by', 'approved_at'])
+    return redirect('/articles/pending/')
+
+
+@login_required
+@require_POST
 def approve_article(request, article_id):
     """Approve an article (editor only)."""
     if request.user.role != 'editor':
@@ -418,8 +548,10 @@ def approve_article(request, article_id):
     article.approved_by = request.user
     article.approved_at = timezone.now()
     article.save(update_fields=['is_approved', 'approved_by', 'approved_at'])
-    
-    return JsonResponse({'success': True, 'message': 'Article approved successfully'})
+    # For HTML flows, redirect back
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        return JsonResponse({'success': True})
+    return redirect(request.META.get('HTTP_REFERER', '/articles/pending/'))
 
 
 @login_required

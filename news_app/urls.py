@@ -13,8 +13,8 @@ router.register(r'publishers', views.PublisherViewSet, basename='publisher')
 
 # URL Patterns
 urlpatterns = [
-    # API endpoints
-    path('api/', include(router.urls)),
+    # API endpoints (mounted at /api/ by project urls)
+    path('', include(router.urls)),
     
     # Article views
     path('articles/', views.article_list, name='article_list'),

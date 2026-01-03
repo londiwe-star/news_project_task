@@ -148,7 +148,12 @@
             <div class="bd">
               <div class="stat" style="margin-bottom:10px"><div>Pending</div><div class="n">{{ pending_articles }}</div></div>
               <div class="stat" style="margin-bottom:10px"><div>Approved</div><div class="n">{{ approved_articles }}</div></div>
-              <a href="/users/" class="btn" style="margin-top:8px;">Manage Users</a>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                <a href="/users/" class="btn">Manage Users</a>
+                <a href="{% url 'publishers-create' %}" class="btn" style="background:#10b981;">Create Publisher</a>
+                <a href="{% url 'articles-pending' %}" class="btn" style="background:#f59e0b;">Pending Articles</a>
+                <a href="{% url 'newsletters-list' %}" class="btn" style="background:#6366f1;">Newsletters</a>
+              </div>
             </div>
           </div>
         {% endif %}
@@ -157,8 +162,11 @@
           <div class="card">
             <div class="hd">Journalist Tools</div>
             <div class="bd">
-              <div class="muted">Create and manage your articles.</div>
-              <a href="{% url 'articles-create' %}" class="btn" style="margin-top:8px;">New Article</a>
+              <div class="muted">Create and manage your articles and newsletters.</div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                <a href="{% url 'articles-create' %}" class="btn">New Article</a>
+                <a href="{% url 'newsletters-list' %}" class="btn btn-outline">Newsletters</a>
+              </div>
             </div>
           </div>
         {% endif %}

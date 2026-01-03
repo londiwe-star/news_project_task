@@ -1,31 +1,37 @@
 {% extends 'base.html' %}
 
-{% block title %}Publishers - News Application{% endblock %}
+{% block title %}Publishers - NewsFlow{% endblock %}
 
 {% block content %}
-<h1>News Publishers</h1>
+<div class="user-info" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;">
+  <h2 style="font-size:1.5rem;font-weight:800;margin:0;">Publishers</h2>
+  <div class="meta">Browse publishers and subscribe to get their articles in your feed.</div>
+  
+</div>
 
-<div class="articles">
-    {% for publisher in publishers %}
-        <div class="article-card">
-            <h2>
-                <a href="{% url 'publisher_detail' publisher.pk %}" style="color: inherit; text-decoration: none;">
-                    {{ publisher.name }}
-                </a>
-            </h2>
-            <div class="meta">
-                <strong>Editors:</strong> {{ publisher.editors_count }}<br>
-                <strong>Journalists:</strong> {{ publisher.journalists_count }}<br>
-                {% if publisher.website %}
-                    <strong>Website:</strong> <a href="{{ publisher.website }}" target="_blank">{{ publisher.website }}</a><br>
-                {% endif %}
-                <strong>Since:</strong> {{ publisher.created_at|date:"Y-m-d" }}
-            </div>
-            <div class="content">
-                {{ publisher.description|truncatewords:30 }}
-            </div>
-            <a href="{% url 'publisher_detail' publisher.pk %}" class="btn">View Publisher</a>
+<div class="article-grid" style="margin-top:1rem;">
+  {% for publisher in publishers %}
+    <div class="article-card">
+      <div class="article-content">
+        <div class="article-meta">
+          {% if publisher.website %}
+            <a href="{{ publisher.website }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">Website</a>
+          {% endif %}
+          <span>{{ publisher.created_at|date:"M j, Y" }}</span>
         </div>
-    {% endfor %}
+        <h3 class="article-title">{{ publisher.name }}</h3>
+        <p class="article-excerpt">{{ publisher.description|default:"No description provided."|truncatewords:26 }}</p>
+        <div class="article-author">
+          <div class="author-info">
+            <span class="author-name">Editors: {{ publisher.editors.all|length }}</span>
+            <span class="author-role">Journalists: {{ publisher.journalists.all|length }}</span>
+          </div>
+          <a href="{% url 'publishers-detail' publisher.pk %}" class="btn btn-primary" style="margin-left:auto;">View</a>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="text-center" style="grid-column:1/-1;padding:2rem 0;">No publishers found.</div>
+  {% endfor %}
 </div>
 {% endblock %}

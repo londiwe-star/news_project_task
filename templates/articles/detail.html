@@ -37,13 +37,14 @@
     {% if user.role == 'editor' and not article.is_approved %}
         <div style="margin-top: 2rem; padding-top: 2rem; border-top: 1px solid #eee;">
             <h3>Editorial Actions</h3>
-            <form method="POST" action="{% url 'approve_article' article.id %}" style="display: inline;">
+            <form method="POST" action="{% url 'articles-approve' article.id %}" style="display:flex;gap:10px;align-items:center;">
                 {% csrf_token %}
-                <button type="submit" class="btn" style="background-color: #4CAF50;">Approve Article</button>
+                <button type="submit" class="btn" style="background:#2563eb;color:#fff;">Approve Article</button>
+                <span class="meta">Approving will notify subscribers and publish the article.</span>
             </form>
         </div>
     {% endif %}
 </div>
 
-<a href="{% url 'article_list' %}" class="btn" style="background-color: #2196F3;">← Back to Articles</a>
+<a href="{% url 'articles-list' %}" class="btn" style="background-color: #2196F3;">← Back to Articles</a>
 {% endblock %}

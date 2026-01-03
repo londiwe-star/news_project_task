@@ -1,0 +1,62 @@
+%% Mermaid ER diagram for News Application
+%% Render with: https://mermaid.live/
+erDiagram
+    CUSTOMUSER {
+        int id PK
+        string username
+        string email
+        string password
+        string role "reader|journalist|editor"
+        datetime created_at
+        datetime updated_at
+    }
+
+    PUBLISHER {
+        int id PK
+        string name
+        text description
+        string website
+        datetime created_at
+        datetime updated_at
+    }
+
+    ARTICLE {
+        int id PK
+        string title
+        text content
+        string featured_image
+        boolean is_approved
+        datetime approved_at
+        datetime created_at
+        datetime updated_at
+        int author_id FK
+        int publisher_id FK nullable
+        int approved_by_id FK nullable
+    }
+
+    NEWSLETTER {
+        int id PK
+        string title
+        text description
+        datetime created_at
+        datetime updated_at
+        int publisher_id FK nullable
+        int journalist_id FK nullable
+    }
+
+    %% Junction tables (conceptual)
+    CUSTOMUSER ||--o{ ARTICLE : "author"
+    CUSTOMUSER ||--o{ ARTICLE : "approved_by"
+    PUBLISHER ||--o{ ARTICLE : "publisher"
+
+    CUSTOMUSER ||--o{ NEWSLETTER : "journalist"
+    PUBLISHER ||--o{ NEWSLETTER : "publisher"
+
+    %% Subscriptions (M2M)
+    CUSTOMUSER }o--o{ PUBLISHER : "publisher_subscriptions"
+    CUSTOMUSER }o--o{ CUSTOMUSER : "journalist_subscriptions"
+    CUSTOMUSER }o--o{ NEWSLETTER : "newsletter_subscribers"
+
+    %% Employment (M2M)
+    PUBLISHER }o--o{ CUSTOMUSER : "editors"
+    PUBLISHER }o--o{ CUSTOMUSER : "journalists"

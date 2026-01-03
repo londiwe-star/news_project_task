@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Newsletters - NewsFlow{% endblock %}
+{% block content %}
+<div class="user-info" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;">
+  <h2 style="font-size:1.5rem;font-weight:800;margin:0;">Newsletters</h2>
+  <div style="display:flex;gap:10px;">
+    <a href="/dashboard/" class="btn btn-outline">← Back</a>
+    <a href="{% url 'newsletters-create' %}" class="btn">+ New Newsletter</a>
+  </div>
+</div>
+
+<div class="article-grid" style="margin-top:1rem;">
+  {% for nl in newsletters %}
+    <div class="article-card">
+      <div class="article-content">
+        <div class="article-meta">
+          <span>{{ nl.created_at|date:"M j, Y" }}</span>
+          {% if nl.publisher %}<span class="article-date">{{ nl.publisher.name }}</span>{% else %}<span class="article-date">Independent</span>{% endif %}
+        </div>
+        <h3 class="article-title">{{ nl.title }}</h3>
+        <p class="article-excerpt">{{ nl.description|truncatewords:26 }}</p>
+        <div class="article-author">
+          <div class="author-info">
+            <span class="author-name">{% if nl.journalist %}{{ nl.journalist.get_full_name|default:nl.journalist.username }}{% else %}—{% endif %}</span>
+            <span class="author-role">Newsletter</span>
+          </div>
+          <div style="display:flex;gap:8px;margin-left:auto;">
+            <a href="{% url 'newsletters-edit' nl.id %}" class="btn btn-sm" style="background:#2563eb;color:#fff;">Edit</a>
+            <form method="post" action="{% url 'newsletters-delete' nl.id %}">{% csrf_token %}<button class="btn btn-sm" style="background:#ef4444;color:#fff;">Delete</button></form>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="text-center" style="grid-column:1/-1;padding:2rem 0;">No newsletters yet.</div>
+  {% endfor %}
+</div>
+{% endblock %}

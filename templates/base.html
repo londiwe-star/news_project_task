@@ -473,6 +473,12 @@
                     <a href="#latest">Latest</a>
                     <a href="#categories">Categories</a>
                     {% if user.is_authenticated %}
+                        {% if user.role == 'reader' %}
+                          <a href="{% url 'publishers-list' %}">Publishers</a>
+                        {% endif %}
+                        {% if user.role == 'journalist' %}
+                          <a href="{% url 'articles-list' %}">My Articles</a>
+                        {% endif %}
                         <a href="{% url 'dashboard' %}" class="btn btn-sm">Dashboard</a>
                         {% if user.role == 'editor' %}
                           <a href="{% url 'users-list' %}" class="btn btn-sm btn-outline">Users</a>
@@ -504,6 +510,7 @@
 
     <!-- Main Content -->
     <main class="container">
+        {% block content %}
         <section id="latest">
             <h2 class="section-title">Latest Articles</h2>
             <div class="article-grid">
@@ -554,6 +561,7 @@
                 {% endfor %}
             </div>
         </section>
+        {% endblock %}
     </main>
 
     <!-- Footer -->
